@@ -1,0 +1,215 @@
+@if (!isGameSurfaceVisible()) {
+  <app-title-screen
+    [phase]="store.phase()"
+    [loadedCount]="store.loadedCount()"
+    [totalCount]="store.totalCount()"
+    [highscore]="store.highscore()"
+    (startClicked)="onStartGame()"
+  />
+} @else {
+  <div class="min-h-dvh flex flex-col bg-[#0B0F17]">
+    <!-- Sticky HUD -->
+    <app-game-hud
+      [phase]="store.phase()"
+      [solvedCount]="store.solvedCount()"
+      [totalCount]="store.entries().length"
+      [score]="store.score()"
+      [elapsedSeconds]="store.elapsedSeconds()"
+      [focusedTileId]="store.focusedTileId()"
+      [lastFeedback]="store.lastFeedback()"
+      (guessTyped)="onGuessTyped($event)"
+      (giveUpClicked)="store.openGiveUpConfirm()"
+      (restartClicked)="onStartGame()"
+      (showSummaryClicked)="store.openSummaryModal()"
+    />
+
+    <!-- Main Kanto 151 Grid Workspace -->
+    <main
+      class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 pt-6"
+      [class.pb-44]="store.focusedEntry() !== null"
+      [class.pb-12]="store.focusedEntry() === null"
+    >
+      <!-- Toolbar Strip: Filter Tabs + Quiet Highscore & Tip Context -->
+      <div
+        class="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3"
+      >
+        <!-- Interactive Segmented Filter Control -->
+        <div
+          class="inline-flex items-center gap-1 p-1 rounded-xl bg-[#131A26] border border-slate-800/90 self-start"
+          role="group"
+          aria-label="Kacheln filtern"
+        >
+          <button
+            type="button"
+            (click)="onFilterSelect('all')"
+            [attr.aria-pressed]="store.activeFilter() === 'all'"
+            class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap"
+            [class.bg-slate-700]="store.activeFilter() === 'all'"
+            [class.text-white]="store.activeFilter() === 'all'"
+            [class.text-slate-400]="store.activeFilter() !== 'all'"
+            [class.hover:text-slate-200]="store.activeFilter() !== 'all'"
+          >
+            Alle ({{ store.entries().length }})
+          </button>
+          <button
+            type="button"
+            (click)="onFilterSelect('unsolved')"
+            [attr.aria-pressed]="store.activeFilter() === 'unsolved'"
+            class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap"
+            [class.bg-slate-700]="store.activeFilter() === 'unsolved'"
+            [class.text-white]="store.activeFilter() === 'unsolved'"
+            [class.text-slate-400]="store.activeFilter() !== 'unsolved'"
+            [class.hover:text-slate-200]="store.activeFilter() !== 'unsolved'"
+          >
+            Offen ({{ store.unsolvedCount() }})
+          </button>
+          <button
+            type="button"
+            (click)="onFilterSelect('solved')"
+            [attr.aria-pressed]="store.activeFilter() === 'solved'"
+            class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap"
+            [class.bg-slate-700]="store.activeFilter() === 'solved'"
+            [class.text-white]="store.activeFilter() === 'solved'"
+            [class.text-slate-400]="store.activeFilter() !== 'solved'"
+            [class.hover:text-slate-200]="store.activeFilter() !== 'solved'"
+          >
+            Gelöst ({{ store.solvedCount() }})
+          </button>
+        </div>
+
+        <!-- Quiet unboxed metadata -->
+        <div class="flex flex-wrap items-center justify-between sm:justify-end gap-x-3 gap-y-1 text-xs text-slate-400">
+          @if (store.phase() === 'playing') {
+            <span class="hidden sm:inline">Kachel anklicken für Tipps</span>
+            <span aria-hidden="true" class="hidden sm:inline">·</span>
+            <span class="font-mono tabular-nums">Tipps: {{ store.hintsUsedCount() }}</span>
+          } @else {
+            <span>Aufgedeckte Kanto-Übersicht</span>
+          }
+          @if (store.highscore().bestScore > 0) {
+            <span aria-hidden="true" class="hidden sm:inline">·</span>
+            <span class="font-mono tabular-nums text-amber-300/90">
+              Highscore: {{ store.highscore().bestScore }} Pkt.
+            </span>
+          }
+        </div>
+      </div>
+
+      <!-- Empty Filter State -->
+      @if (store.filteredEntries().length === 0) {
+        <div
+          class="my-12 rounded-2xl bg-[#131A26] border border-slate-800 px-6 py-12 text-center"
+        >
+          <p class="font-display text-lg font-semibold text-slate-200">
+            @if (store.activeFilter() === 'solved') {
+              Noch keine Pokémon aufgedeckt
+            } @else {
+              Alle Pokémon sind bereits gelöst!
+            }
+          </p>
+          <p class="mt-1.5 text-sm text-slate-400">
+            @if (store.activeFilter() === 'solved') {
+              Gib oben einen Namen ein — zum Beispiel Bisasam, Glumanda oder Pikachu.
+            } @else {
+              Wechsle zurück zur Gesamtansicht, um deine komplette Sammlung zu sehen.
+            }
+          </p>
+          <button
+            type="button"
+            (click)="onFilterSelect('all')"
+            class="mt-5 inline-flex items-center gap-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 px-4 py-2 text-sm font-medium text-slate-100 transition-colors cursor-pointer"
+          >
+            Alle 151 anzeigen
+          </button>
+        </div>
+      } @else {
+        <!-- Responsive 151-Tile Grid -->
+        <div
+          class="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-7 xl:grid-cols-8 gap-2.5 sm:gap-3"
+          data-testid="pokemon-grid"
+        >
+          @for (entry of store.filteredEntries(); track entry.id) {
+            @if (store.tiles().get(entry.id); as tileState) {
+              <app-pokemon-tile
+                [entry]="entry"
+                [tile]="tileState"
+                [isFocused]="store.focusedTileId() === entry.id"
+                [isJustSolved]="store.lastSolvedTileId() === entry.id"
+                (tileClicked)="onTileClicked($event)"
+              />
+            }
+          }
+        </div>
+      }
+    </main>
+
+    <!-- Focused Tile Hint Dock -->
+    @if (store.phase() === 'playing' && store.focusedEntry(); as focusedEntry) {
+      @if (store.focusedTile(); as focusedTile) {
+        <app-hint-dock
+          [entry]="focusedEntry"
+          [tile]="focusedTile"
+          (hintRequested)="onHintRequested($event)"
+          (closed)="store.clearFocus()"
+        />
+      }
+    }
+
+    <!-- Surrender Confirmation Dialog -->
+    @if (store.showGiveUpConfirm()) {
+      <div
+        class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="giveup-dialog-title"
+      >
+        <div
+          class="w-full max-w-sm rounded-2xl bg-[#131A26] border border-slate-700/90 shadow-2xl p-6"
+        >
+          <h2
+            id="giveup-dialog-title"
+            class="font-display text-xl font-bold text-slate-50"
+          >
+            Aufgeben & alle aufdecken?
+          </h2>
+          <p class="mt-2 text-sm text-slate-300 leading-relaxed">
+            Der Timer wird gestoppt und alle noch verdeckten Pokémon werden
+            aufgedeckt. Deine bisherigen
+            <span class="font-mono tabular-nums font-semibold text-amber-300">
+              {{ store.score() }} Punkte
+            </span>
+            bleiben für die Auswertung erhalten.
+          </p>
+
+          <div class="mt-6 flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              (click)="store.cancelGiveUp()"
+              class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap"
+            >
+              Weiterspielen
+            </button>
+            <button
+              type="button"
+              (click)="store.confirmGiveUp()"
+              class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">visibility</mat-icon>
+              <span>Alle aufdecken</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    }
+
+    <!-- End-of-Run Summary Modal -->
+    @if (store.showSummaryModal() && store.runSummary(); as summary) {
+      <app-summary-modal
+        [summary]="summary"
+        [highscore]="store.highscore()"
+        (restartClicked)="onStartGame()"
+        (viewBoardClicked)="store.closeSummaryModal()"
+      />
+    }
+  </div>
+}

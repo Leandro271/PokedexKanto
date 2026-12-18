@@ -1,0 +1,6 @@
+{
+  "name": "PokéDex 151 — Kanto Aufdeckspiel",
+  "description": "Interaktives Pokémon-Aufdeckspiel für alle 151 Kanto-Pokémon der 1. Generation mit deutschen Namen, Tippsystem, Zeitbonus und lokalem Highscore.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
